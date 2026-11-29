@@ -5,6 +5,12 @@ All notable changes to `qalainau/filament-warp-table` will be documented in this
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.6] - 2026-11-30
+
+### Fixed
+
+- **A save whose request fails is no longer shown as an error in the cell**: when the connection dropped or Livewire cancelled the request of an inline save (a toggle, a checkbox, an input, a select or a pasted cell), the cell showed the error "[object Object]", even though the change had often been saved, and the table was not reloaded. The table now reloads to show what is saved and shows "We couldn't confirm that your change was saved." like a save whose reply never arrives. A record created from `warpEntryRow()` whose request fails now reloads the table and says that it could not be confirmed, so that you check the table before pressing Enter again (before, the typed values stayed with no message, and pressing Enter again created the record twice). Nothing is sent again, and errors from the server (such as validation errors) are shown as before.
+
 ## [1.7.5] - 2026-11-28
 
 ### Fixed
