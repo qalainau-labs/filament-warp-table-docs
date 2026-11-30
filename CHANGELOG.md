@@ -5,6 +5,12 @@ All notable changes to `qalainau/filament-warp-table` will be documented in this
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.7] - 2026-11-30
+
+### Fixed
+
+- **`whenIdle()` now waits for a search you just typed**: a browser test that typed into the table's search field, a column's search field or a filter and called `whenIdle()` right away could read the rows from before the search, because `whenIdle()` resolved during the field's debounce (500 ms for Filament's search), before the request was sent. `whenIdle()` now waits until the field's debounce has passed (plus 100 ms; 150 ms after other keys and clicks) and the request has finished. The table's own waits (paste, header filters) are unchanged.
+
 ## [1.7.6] - 2026-11-30
 
 ### Fixed
