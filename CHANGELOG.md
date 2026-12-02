@@ -5,7 +5,21 @@ All notable changes to `qalainau/filament-warp-table` will be documented in this
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.9.0] - 2026-12-03
+
+All new features are off by default; tables that do not call the new methods are unchanged.
+
+### Added
+
+- Undo and redo for inline edits, pastes and fills with `warpUndo()` (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z). The undo is saved like a normal edit; cells that someone else changed afterwards are left as they are. Ctrl/Cmd+Z inside a text field still undoes the typing.
+- A fill handle on cell selections with `warpCellSelection()->warpFillHandle()`: drag the corner to continue numbers, dates and numbered texts, or repeat other values.
+- Cell and row backgrounds from values with `warpCellColor()` and `warpRowColor()`.
+- Number heatmaps and data bars with `warpHeatmap()` and `warpDataBars()`, measured against every row that matches the search and filters (one extra aggregate query; calculated columns use the current page).
+- A brief highlight of cells whose values changed with `warpFlashChanges()`; nothing moves when the device asks for reduced motion.
+- Row spacing (compact, normal, comfortable) with `warpDensity()`, remembered in the browser.
+- Table-only zoom from 50% to 200% with `warpZoom()`, with − 100% + buttons and Ctrl/Cmd + wheel over the table, remembered in the browser.
+- Count, sum and average of the selected cells under the table with `warpSelectionSummary()`.
+- Summary rows that stay at the bottom of the screen while scrolling with `warpStickyFooter()`.
 
 ## [1.8.0] - 2026-12-01
 

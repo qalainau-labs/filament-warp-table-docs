@@ -60,6 +60,9 @@ On a real order-management table (grouped by file, with group subtotals), the na
 - **Grouping**: collapsible groups, HTML group titles, group descriptions and group selection.
 - **Column groups**: `ColumnGroup` labels above the column headers, with the same dividers as the native table.
 - **Summaries**: group subtotals, page summary and table summary, using Filament's summarizers.
+- **Spreadsheet-style editing** (each off until you turn it on): `->warpUndo()` undoes edits, pastes and fills with Ctrl/Cmd+Z without overwriting someone else's later change; `->warpFillHandle()` continues a series when you drag the corner of a selection; `->warpFlashChanges()` lights up cells whose values just changed.
+- **Read numbers at a glance**: `->warpCellColor()` and `->warpRowColor()` color cells and rows from their values; `->warpHeatmap()` and `->warpDataBars()` shade a number column against every row that matches the filters; `->warpSelectionSummary()` shows the count, sum and average of the selected cells; `->warpStickyFooter()` keeps the totals on screen.
+- **Each reader's view**: `->warpDensity()` (compact, normal, comfortable) and `->warpZoom()` (50–200%, the table only), remembered in the browser.
 - **Multi-level rows**: show each record on several lines, ledger style, with a multi-level header. The native table has no equivalent either.
 - **Inline editing**: text inputs and selects are edited in place, and toggles and checkboxes are toggled in place. Validation errors are shown inline, exactly as your column rules return them.
 - **Actions**: record actions, action groups (dropdowns), URL actions, modals and confirmations, all using Filament's own action pipeline.
@@ -520,7 +523,7 @@ Select a cell or drag a range, focus the table and press Ctrl/Cmd+V. Tab-separat
 
 Only `TextInputColumn`, `SelectColumn`, `ToggleColumn` and `CheckboxColumn` receive values. Read-only cells, disabled rows, collapsed rows and unmatched options are skipped and counted in one final Filament notification. Hidden columns keep their destination slots and are skipped and counted without receiving values. Selects match option values first, then labels, without case sensitivity, using the options available for that cell. Toggles and checkboxes accept `1` / `0`, `true` / `false`, yes / no in the ten table languages (`yes` / `no`, `はい` / `いいえ`, `ja` / `nein`, `oui` / `non`, `sí` / `no`, `sì` / `no`, `sim` / `não`, `예` / `아니요`, `是` / `否`), and the TRUE / FALSE that Excel copies in German, French, Spanish, Italian and Portuguese (`WAHR` / `FALSCH`, `VRAI` / `FAUX`, `VERDADERO` / `FALSO`, `VERO` / `FALSO`, `VERDADEIRO` / `FALSO`), regardless of letter case, of full-width letters and digits typed with a Japanese input method (`ＴＲＵＥ`, `１`) and of the current app language. Other values are skipped and counted as unmatched.
 
-Each cell saves sequentially through Filament's existing `updateTableColumnState`, with the same column validation, disabled/permission checks and tenant-scoped record resolution as inline editing. Configure permission restrictions on editable columns as usual. Each saving cell uses the usual pending indicator; validation errors keep the usual cell error indicator and message. Changes are immediate and partial successes remain saved if another cell fails. A range pasted while the previous paste is still saving waits and is then applied to the range that was selected when it was pasted (up to 20 waiting pastes). If the reply of a save never arrives, the cell is not counted as saved: the table reloads and the notification says how many cells could not be confirmed. There is no Ctrl+Z or undo.
+Each cell saves sequentially through Filament's existing `updateTableColumnState`, with the same column validation, disabled/permission checks and tenant-scoped record resolution as inline editing. Configure permission restrictions on editable columns as usual. Each saving cell uses the usual pending indicator; validation errors keep the usual cell error indicator and message. Changes are immediate and partial successes remain saved if another cell fails. A range pasted while the previous paste is still saving waits and is then applied to the range that was selected when it was pasted (up to 20 waiting pastes). If the reply of a save never arrives, the cell is not counted as saved: the table reloads and the notification says how many cells could not be confirmed. Add `warpUndo()` to enable Ctrl/Cmd+Z for these changes.
 
 The default limit is 200 destination cells, including skipped cells, with a hard maximum of 1,000. A paste over the limit saves nothing. Values beyond the current page or last visible column are skipped; pasting never creates records. Use Warp Sheet for large editing sessions and spreadsheet workflows; this option is intended for small updates to existing table records.
 
@@ -675,6 +678,142 @@ protected ?array $monthlySales = null;
 - For a value that is already on the record, such as a progress bar, no extra query is needed. When the value comes from a relationship, use a Filament aggregate on the column (`ProgressColumn::make('tasks_done_count')->counts(['tasks as tasks_done_count' => fn (Builder $query) => $query->whereNotNull('done_at')])`) or `withCount()` in `modifyQueryUsing()`.
 - A stored summary, such as a JSON column with the last 12 months that a job updates every night, is the fastest: `data()` then reads the attribute, and nothing is computed while the page loads.
 
+## Conditional cell and row colors
+
+Highlight exceptions without changing text colors:
+
+```php
+TextColumn::make('profit')
+    ->warpCellColor(fn ($state, $record) => $state < 0 ? 'danger' : null);
+
+$table->warp()->warpRowColor(fn ($record) => $record->is_overdue ? 'warning' : null);
+```
+
+Both methods accept a Filament color name, a shade array, a closure, or `null`.
+Closures receive `$record` and `$rowLoop`; cell closures also receive `$state`
+(or `$value`). Return `null` to leave a background unchanged. Row colors sit above
+striping, hover and selection backgrounds; cell colors sit above row colors.
+Selection and focus outlines remain visible. Colors adapt to dark mode.
+
+These features are off by default. Tables that do not call the methods are unchanged.
+
+## Heatmaps and data bars
+
+Show the relative size of numeric values behind the existing cell text:
+
+```php
+TextColumn::make('total')->warpHeatmap();
+TextColumn::make('margin')->warpHeatmap('success', 'danger');
+TextColumn::make('qty')->warpDataBars('primary');
+```
+
+`warpHeatmap($high = 'primary', $low = null)` blends from transparent to the high
+color, or from low to high when both colors are supplied. `warpDataBars($color =
+'primary')` draws a proportional bar with a zero axis when values are negative.
+Colors accept Filament names, shade arrays, or closures. A closure returning
+`false` disables that format. Both methods can be used on the same column;
+non-numeric cells have neither a heatmap nor a bar.
+
+These features are off by default. The min/max range covers **all rows matching
+the current filters and search**, across pages. Direct columns of the table's
+own database table share one aggregate SQL query. Calculated and relationship
+columns use values on the **current page**. Numeric strings are supported;
+formatting such as `money()` does not change the numeric value used for the range.
+For equal min/max values, a heatmap uses its high color; data bars scale from zero.
+
+## Undo and redo
+
+Keep a local history of inline edits, paste, Ctrl/Cmd+D and fill operations:
+
+```php
+$table->warp()->warpUndo();
+$table->warp()->warpPaste()->warpUndo(fn () => true, steps: 100);
+```
+
+`warpUndo(bool|Closure $condition = true, int|Closure $steps = 50)` is off by default. Steps are clamped to 1–200 operations. An inline edit is one operation; a paste or fill is one operation even when it changes several cells. Only successful saves are recorded, using the server's final values, including mutators.
+
+Focus the table and press Ctrl/Cmd+Z to undo, Ctrl/Cmd+Shift+Z or Ctrl+Y to redo. Keys inside editors, search and filter fields keep their browser behavior. Repeated undo commands run in order. A new edit clears redo.
+
+History exists only in browser memory and disappears on page reload. Undo refreshes the table first and never overwrites another person's later changes: cells whose current value differs from the recorded value are skipped. Missing rows, locked cells and failed or unconfirmed saves are counted in one notification. Saves still use Filament's inline validation, permissions and tenant scopes.
+
+## Fill handle
+
+Continue a series or repeat values into nearby cells:
+
+```php
+$table->warp()->warpCellSelection()->warpFillHandle();
+$table->warp()->warpCellSelection()->warpFillHandle(fn () => true, maxCells: 100)->warpUndo();
+```
+
+`warpFillHandle(bool|Closure $condition = true, int|Closure $maxCells = 200)` requires `warpCellSelection()` and is unavailable for multi-level rows. It is off by default. Drag the small square at the selection's bottom-right up, down, left or right. A dashed outline previews the destination; Escape cancels. Dragging near an edge scrolls the table.
+
+Two or more equally spaced numbers (including numeric strings), dates or numbered strings continue their series. A single date or numbered string advances by one; other values repeat. Upward and leftward fills continue backwards. Editable source cells use their raw values; read-only cells use their displayed text. Destinations use the same option matching, boolean conversion, validation and sequential saves as paste. Locked or unmatched cells are skipped. The default limit is 200 destination cells, clamped to 1–1,000; exceeding it saves nothing. Add `warpUndo()` to undo one fill as one operation.
+
+## Flash changed cells
+
+Briefly highlight updated values after a save, polling or refresh:
+
+```php
+$table->warp()->warpFlashChanges();
+$table->warp()->warpFlashChanges(fn () => true, color: 'success');
+```
+
+`warpFlashChanges(bool|Closure $condition = true, string|array|Closure $color = 'warning')` is off by default. The color accepts a Filament color name, shade array or closure. Cells are compared by record key and column name: initial rendering, newly visible rows and sorting alone do not flash. More than 300 changed cells in one payload suppresses the highlight. The color fades over one second and animation runs only while cells are flashing. The user's reduced motion setting disables it, including changes to that setting while the page is open.
+
+## Row density
+
+Use `warpDensity()` to change the vertical spacing of data cells and optionally let readers choose it:
+
+```php
+$table->warp()->warpDensity('normal', switcher: true);
+$table->warp()->warpDensity(fn () => 'compact', switcher: false);
+```
+
+`default` accepts `compact`, `normal` or `comfortable` (or a closure); `switcher` accepts a boolean or closure and defaults to `true`. Compact uses half the usual vertical padding, at least 2px; comfortable uses 1.5 times the padding. Normal preserves the existing layout exactly. Fixed `warpRowHeight()` heights change by the padding difference. Header, group and summary rows keep their spacing.
+
+The switcher appears in a shared Table view band above the table. Choices are remembered in the browser's localStorage under `warp-table:<table identity>:density`; `warpPreferencesKey()` overrides the identity. If storage is unavailable, the configured default still works. With `switcher: false`, the configured default is used without a control. Without `warpDensity()`, no view band, payload key or feature asset is added.
+
+## Table zoom
+
+Use `warpZoom()` when readers need larger text or more cells on screen without resizing the rest of the page:
+
+```php
+$table->warp()->warpZoom();
+$table->warp()->warpDensity()->warpZoom(); // One shared Table view band.
+$table->warp()->warpZoom(fn () => true, buttons: fn () => false);
+```
+
+`warpZoom(bool|Closure $condition = true, bool|Closure $buttons = true)` is off by default. The first argument enables the feature; the second shows the −, percentage and + buttons. Click the percentage to reset to 100%. Ctrl/Cmd + wheel over the table (including ctrl-wheel trackpad pinches) adjusts the scale from 50% to 200% in 10% steps, even with `buttons: false`. Ordinary scrolling and Ctrl/Cmd + 0, + and − keep their browser behavior.
+
+Only the table grows: its headings, data, summaries, HTML cells and editing fields share the same scale. This is separate from browser zoom; the toolbar, filters and pagination are not magnified. Choices are remembered in localStorage under `warp-table:<table identity>:zoom`, using the same identity as density (`warpPreferencesKey()` overrides it). Blocked or invalid storage falls back to 100% and controls still work.
+
+CSS `zoom` keeps DOM overlays aligned with the canvas; the canvas backing resolution is multiplied by the table scale to keep text sharp. Use current Chromium, Firefox (126+) or WebKit browsers. Pinned page headers are painted in the main canvas while table zoom is enabled, using the same path as tables inside modals. Without `warpZoom()`, no zoom payload, controls, handlers or feature asset are added.
+
+## Sticky footer
+
+Keep Filament's table totals visible at the bottom of the visible table area:
+
+```php
+$table->warp()->warpStickyFooter();
+// Also works with an internal scroll area:
+$table->warp()->warpHeight('400px')->warpStickyFooter(fn () => true);
+```
+
+`condition` accepts a boolean or closure and defaults to `true`. The summary heading, current page totals and all records totals stay together and return to their usual position when the end of the table is visible. Group subtotals continue to scroll with their groups. This works with page scrolling and `warpHeight()`. Configure the column summarizers through Filament; a table without totals has nothing to pin. The feature is off unless enabled.
+
+## Selection summary
+
+Show a compact status band with the count, sum and average of selected cells:
+
+```php
+$table->warp()->warpCellSelection()->warpSelectionSummary();
+$table->warp()->warpCellSelection()->warpSelectionSummary(fn () => true);
+```
+
+`condition` accepts a boolean or closure and defaults to `true`. Requires cell selection and is unavailable for multi-level rows. The band appears immediately below the table, above pagination, while at least two visible cells are selected. Count includes nonempty cells; sum and average include cells whose raw server state is numeric. With no numeric cells, only the count is shown. Clearing the selection hides the band.
+
+Numbers use the app locale through `Intl.NumberFormat`, with the maximum precision of the selected values and up to two extra fractional digits for the average. A `money()` column contributes its raw number without a currency symbol or display conversion: for example, a column displayed as cents converted into dollars is summed in its stored units. Do not combine incompatible currencies or units in the same selection. The status uses `role="status"` and `aria-live="polite"`. Without this option, no numeric cell metadata or summary band is added for selection summaries.
+
 ## Multi-level rows
 
 Wide records are easier to read when each record spans several lines, like a paper ledger. `warpMultiLevel()` lays the columns out on a grid: every record gets the same number of lines, and each column is placed on the grid with `warpCell()`.
@@ -766,6 +905,8 @@ Warp Table works in panels with [multi-tenancy](https://filamentphp.com/docs/5.x
 - **Inline editing** (`TextInputColumn`, `SelectColumn`, `ToggleColumn`, `CheckboxColumn`) saves through Filament's `updateTableColumnState()`, which looks the record up in the table's query. A record key of another tenant is not found, so nothing is saved.
 - **Bulk actions** get the selected records from the table's query, so they only see the records of the current tenant.
 - **The entry row** (`warpEntryRow()`) creates records with Filament's `CreateAction`, which attaches them to the current tenant, and the options of its selects come from the form, scoped like the form's own.
+- **Heatmap and data bar ranges** (`warpHeatmap()`, `warpDataBars()`) are measured with the table's filtered query, so rows of another tenant never change the lowest and highest values.
+- **Undo and the fill handle** (`warpUndo()`, `warpFillHandle()`) save through the same `updateTableColumnState()` as a normal edit.
 - **Select column options** come from the column (`getOptions()`, and the searchable options from Filament's `callTableColumnMethod()`).
 
 Things to check in your own code:
