@@ -5,6 +5,20 @@ All notable changes to `qalainau/filament-warp-table` will be documented in this
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [1.10.0] - 2026-12-05
+
+### Added
+
+- Grouped writes expose a hidden `warp_change` Laravel Context with a source and shared operation UUID for other audit packages (owen-it, spatie), without adding a dependency or changing default output.
+- `php artisan warp:doctor` checks the installed Warp plugins in one go without changing anything: versions, the Filament and Livewire minimums, assets that were not published with `php artisan filament:assets`, migrations that have not run, saved rows without a tenant, and the queue. `php artisan about` shows a short "Warp" section. With several Warp plugins installed there is still one command and one section.
+- Focus rings and selected states stay visible with Windows high contrast (forced colors) and the increase contrast setting: they are drawn with lines instead of colors and shadows only. Nothing changes for other users.
+
+### Fixed
+
+- Tables with `warpDensity()`, `warpZoom()` or `warpSelectionSummary()` no longer lose their rows, the view buttons or the selection summary after sorting, searching or changing pages. Before, the table could stay empty after a sort (rows were not drawn), or the "Table view" buttons disappeared.
+
 ## [1.9.0] - 2026-12-03
 
 All new features are off by default; tables that do not call the new methods are unchanged.

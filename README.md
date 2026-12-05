@@ -1141,6 +1141,18 @@ The canvas cannot do everything the DOM can. These are the known differences fro
 
 ## Troubleshooting
 
+### `php artisan warp:doctor`
+
+If something does not work after installing or updating, run:
+
+```bash
+php artisan warp:doctor
+```
+
+It checks every Warp plugin in your app at once and changes nothing: the installed versions and whether Filament and Livewire meet each plugin's minimum, whether `php artisan filament:assets` was run after the last update, whether all Warp migrations have run, saved rows that a tenant panel cannot see, and the queue (the `sync` driver, failed Warp jobs). It exits with code 1 when it finds an error, so you can also run it after a deploy. Add `--json` for a machine-readable report. `php artisan about` also shows a short "Warp" section (versions and assets).
+
+When you contact support, please paste the output.
+
 **The table still looks like the native table.** Check whether one of the fallback states applies. Also make sure you ran `php artisan filament:assets` after installing or updating.
 
 **Old behavior after an update.** Run `php artisan filament:assets` again. Asset URLs include a content hash, so a hard refresh is not needed once the new files are published.
@@ -1272,3 +1284,41 @@ Automatic loading stops before the next doubling would exceed `max`. If `max` is
 The Filament pagination footer is hidden only on this table. Progress shows the loaded and total row counts, then **Showing all :total rows**. Simple pagination shows only the loaded count because it has no total. Cursor pagination and `enforcePaginationPageOptions()` are unsupported and raise descriptive exceptions. Pagination must remain enabled.
 
 Filtering, searching, sorting, and changing groups reset the size to `chunk`. Selection (including select all), grouping, and summaries use Filament's normal behavior. **Select this page** selects all currently loaded rows; page summaries cover the loaded page.
+
+## Other audit packages (owen-it, spatie)
+
+During a grouped write, Warp adds hidden Laravel Context under `warp_change`:
+`['id' => string (UUID), 'source' => string, 'meta' => array]`. Metadata contains
+only scalars, null, and lists of scalars or null. The context is available while
+the operation runs, including model events, and is removed in `finally` even if
+it throws. Nested operations keep the outer operation's ID and source.
+No audit dependency is required; without a listener, this does not change your
+records or the interface.
+
+For **owen-it/laravel-auditing**, add this method to your Auditable model:
+
+```php
+public function generateTags(): array
+{
+    $change = \Illuminate\Support\Facades\Context::getHidden('warp_change');
+
+    return $change ? ['warp:'.$change['source'], 'warp-change:'.$change['id']] : [];
+}
+```
+
+For **spatie/laravel-activitylog**, add this listener in `AppServiceProvider::boot()`:
+
+```php
+\Spatie\Activitylog\Models\Activity::saving(function ($activity) {
+    if ($change = \Illuminate\Support\Facades\Context::getHidden('warp_change')) {
+        $activity->batch_uuid ??= $change['id'];
+        $activity->properties = $activity->properties->put('warp', $change);
+    }
+});
+```
+
+Laravel also copies hidden Context to queued jobs dispatched inside the operation.
+When Warp Audit is installed, the same ID is used for its `operation_key`.
+
+Sources: `warp-table.paste`, `warp-table.fill`.
+Paste and fill share an ID across their individual cell requests; `meta.cells` is the planned cell count. Ordinary single-cell editing does not add context.
