@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.2] - 2026-12-21
+
+### Fixed
+
+- On PHP 8.5, building a table with grouped columns no longer raises the deprecation “SplObjectStorage::contains() is deprecated”.
+- In a panel with `->spa()`, leaving a page while a Warp table with `warpInfiniteScroll()` was still loading more rows no longer fills the browser console with errors such as “getSelectedRecordsCount is not defined” and “isLoading is not defined”. An answer that arrives after you have left a page is no longer applied to that page (the same guard Warp Mobile and Warp Offline use).
+
 ## [1.11.1] - 2026-12-11
 
 ### Fixed
