@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.3] - 2026-12-26
+
+Run `php artisan filament:assets` after this update.
+
+### Security
+
+- Text that a spreadsheet would run as a formula is now copied from the table as text, with a `'` in front. Numbers, amounts and units are copied as before, and when you copy a single cell only text that starts with `=` or `@` is changed, and pasting back into Warp gives the original text.
+
 ## [1.11.2] - 2026-12-21
 
 ### Fixed
