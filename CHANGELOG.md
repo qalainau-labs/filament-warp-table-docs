@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.5] - 2026-12-28
+
+Run `php artisan filament:assets` after this update.
+
+### Fixed
+
+- In columns drawn as HTML (your own column types), what you were typing and the cursor were lost each time another cell was saved, so a value with missing characters could be saved. The box you are typing in now stays as it is, and is brought up to date when you leave it.
+- Pressing Enter in a cell and then clicking the entry row, another box or the search box before the save had finished moved the cursor to the cell below, where the rest of what you typed went. The cursor now stays where you put it, and the table is not scrolled sideways.
+- When another part of the page scrolled, the link and the `data-warp-*` attributes of the cell under the mouse were dropped until the mouse moved again. They now stay.
+
 ## [1.11.4] - 2026-12-28
 
 Run `php artisan filament:assets` after this update.
