@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.4] - 2026-12-28
+
+Run `php artisan filament:assets` after this update.
+
+### Fixed
+
+- With `warpEntryRow()`, what you typed for the next record while the last one was still being created was erased when the reply arrived. Now only the fields that still hold what was sent are emptied.
+
 ## [1.11.3] - 2026-12-26
 
 Run `php artisan filament:assets` after this update.
